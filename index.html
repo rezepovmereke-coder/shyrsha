@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Жаңа жылдық шыршаны безендіру</title>
+<link href="https://fonts.googleapis.com/css2?family=Lobster&family=Rubik:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:Rubik,sans-serif;color:#fff;background:radial-gradient(circle at 60% 40%,#1d3f78,#08142e 75%);min-height:100vh;text-align:center}
+h1{font:400 clamp(26px,4vw,56px)/1.2 Lobster,cursive;color:#ffd873;padding:14px}
+button,.btn{font:700 20px Rubik,sans-serif;background:#d92d3a;color:#fff;border:0;border-radius:40px;padding:14px 30px;cursor:pointer;display:inline-block}
+#screen{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:30px;padding:0 16px 16px}
+#tree{position:relative;height:80vh;aspect-ratio:3/4;max-width:95vw}
+#tree svg{position:absolute;inset:0;width:100%;height:100%}
+.ball{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:3px solid #ffd873;object-fit:cover;aspect-ratio:1;animation:drop .8s}
+.ball:before{content:""}
+@keyframes drop{from{transform:translate(-50%,-50%) scale(4);opacity:0}}
+#side{display:flex;flex-direction:column;align-items:center;gap:14px}
+#qr{background:#fff;padding:14px;border-radius:14px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#fff;color:#08142e;font-weight:700;font-size:22px;padding:12px 24px;border-radius:30px;display:none}
+.fall{position:fixed;top:-20px;width:10px;height:16px;animation:fall 3s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+#guest{display:none;padding:10px 20px;max-width:420px;margin:auto}
+#prev{width:240px;height:240px;border-radius:50%;border:6px solid #ffd873;object-fit:cover;margin:16px;display:none}
+input[type=text]{width:100%;font-size:18px;padding:12px;border-radius:12px;border:0;margin:12px 0}
+</style>
+</head>
+<body>
+<h1>Жаңа жылдық шыршаны безендіру</h1>
+
+<div id="screen">
+  <div id="tree">
+    <svg viewBox="0 0 300 400" aria-hidden="true">
+      <rect x="132" y="345" width="36" height="45" fill="#7a4a24"/>
+      <path fill="#14704a" d="M150 30L220 140H190L255 245H215L290 355H10L85 245H45L110 140H80Z"/>
+      <path fill="#ffd873" d="M150 2l8 20h22l-18 13 7 22-19-13-19 13 7-22-18-13h22z"/>
+    </svg>
+  </div>
+  <div id="side">
+    <div id="qr"></div>
+    <p>QR кодты сканерлеп,<br>селфиіңізді шыршаға іліңіз</p>
+    <p id="count"></p>
+    <button id="start">Бастау</button>
+    <button id="done">Шырша дайын!</button>
+    <label class="btn" id="demo" hidden>Сынақ фото ілу<input type="file" accept="image/*" hidden></label>
+  </div>
+</div>
+
+<div id="guest">
+  <label class="btn">📸 Селфи түсіру<input id="cam" type="file" accept="image/*" capture="user" hidden></label>
+  <img id="prev" alt="Сіздің фотоңыз">
+  <input id="name" type="text" maxlength="24" placeholder="Атыңыз">
+  <button id="send" hidden>Шыршаға ілу</button>
+  <p id="msg"></p>
+</div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// ОСЫ ЖЕРГЕ Firebase берген мәліметтерді қойыңыз
+const config = {
+  databaseURL: "https://shyrsha-17994-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "shyrsha-17994"
+};
+
+const $ = id => document.getElementById(id);
+let db = null;
+if (config.databaseURL && window.firebase) {
+  firebase.initializeApp(config);
+  db = firebase.database().ref("shyrsha");
+}
+const balls = [];
+let audio;
+
+// фотоны шаршылап, кішірейту
+function shrink(file) {
+  return new Promise((ok, no) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(img.width, img.height), c = document.createElement("canvas");
+      c.width = c.height = 240;
+      c.getContext("2d").drawImage(img, (img.width-s)/2, (img.height-s)/2, s, s, 0, 0, 240, 240);
+      URL.revokeObjectURL(img.src);
+      ok(c.toDataURL("image/jpeg", .7));
+    };
+    img.onerror = no;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+// ойыншықтарды шыршаның ішіне орналастыру
+function layout() {
+  const tree = $("tree"), list = balls.slice(-90);
+  let rows = 6;
+  while (rows*(rows+3)/2 < list.length) rows++;
+  const slots = [];
+  for (let r = 0; r < rows; r++) {
+    const n = r + 2, t = (r + .5) / rows, half = 6 + t*34;
+    for (let i = 0; i < n; i++)
+      slots.push({x: 50 - half + (i+.5)*2*half/n, y: 18 + t*68});
+  }
+  slots.sort((a,b) => (a.x*37+a.y*91)%17 - (b.x*37+b.y*91)%17);
+  list.forEach((b, i) => {
+    b.el.style.left = slots[i].x + "%";
+    b.el.style.top = slots[i].y + "%";
+    b.el.style.width = Math.min(17, 80/(rows+1)) + "%";
+    if (!b.el.parentNode) tree.appendChild(b.el);
+  });
+  balls.slice(0,-90).forEach(b => b.el.remove());
+  $("count").textContent = "Ойыншық саны: " + balls.length;
+}
+
+function hang(d) {
+  if (!d || typeof d.p !== "string" || !d.p.startsWith("data:image/jpeg")) return;
+  const el = new Image();
+  el.className = "ball"; el.src = d.p; el.alt = d.n || "";
+  balls.push({el});
+  layout();
+  chime();
+  if (d.n) toast(d.n + " шыршаны безендірді! ✨");
+}
+
+let timer;
+function toast(text) {
+  $("toast").textContent = text;
+  $("toast").style.display = "block";
+  clearTimeout(timer);
+  timer = setTimeout(() => $("toast").style.display = "none", 3500);
+}
+
+function chime() {
+  if (!audio) return;
+  [1319,1760,2093].forEach((f,i) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i*.12;
+    o.frequency.value = f;
+    g.gain.setValueAtTime(.2, t);
+    g.gain.exponentialRampToValueAtTime(.001, t+.8);
+    o.connect(g).connect(audio.destination);
+    o.start(t); o.stop(t+.8);
+  });
+}
+
+if (location.hash === "#join") {
+  $("screen").style.display = "none";
+  $("guest").style.display = "block";
+  let photo;
+  $("cam").onchange = async e => {
+    if (!e.target.files[0]) return;
+    try {
+      photo = await shrink(e.target.files[0]);
+      $("prev").src = photo;
+      $("prev").style.display = "inline-block";
+      $("send").hidden = false;
+      $("msg").textContent = "";
+    } catch { $("msg").textContent = "Фото ашылмады, қайта түсіріңіз."; }
+  };
+  $("send").onclick = async () => {
+    if (!db) { $("msg").textContent = "Сайт әлі Firebase-ке қосылмаған."; return; }
+    $("send").disabled = true;
+    $("msg").textContent = "Ілініп жатыр…";
+    try {
+      await db.push({p: photo, n: $("name").value.trim()});
+      $("send").hidden = true;
+      $("msg").textContent = "🎄 Фотоңыз шыршаға ілінді! Экранға қараңыз.";
+    } catch { $("msg").textContent = "Жіберілмеді. Интернетті тексеріп, қайта басыңыз."; }
+    $("send").disabled = false;
+  };
+} else {
+  if (window.QRCode) new QRCode($("qr"), {text: location.href.split("#")[0] + "#join", width: 220, height: 220});
+  $("start").onclick = () => {
+    audio = new AudioContext(); chime(); $("start").hidden = true;
+  };
+  $("done").onclick = () => {
+    toast("🎉 Шырша безендірілді! Жаңа жылыңызбен!");
+    chime();
+    for (let i = 0; i < 150; i++) {
+      const c = document.createElement("i");
+      c.className = "fall";
+      c.style.cssText = `left:${Math.random()*100}%;animation-delay:${Math.random()*2}s;background:hsl(${Math.random()*360},90%,65%)`;
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 5500);
+    }
+  };
+  if (db) db.on("child_added", s => hang(s.val()));
+  else {
+    $("demo").hidden = false;
+    $("demo").querySelector("input").onchange = async e => {
+      if (e.target.files[0]) hang({p: await shrink(e.target.files[0]), n: "Қонақ"});
+    };
+  }
+}
+</script>
+</body>
+</html>
