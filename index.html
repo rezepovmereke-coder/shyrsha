@@ -52,6 +52,7 @@ button,.btn{background:linear-gradient(#f0505c,#a8101f);box-shadow:0 5px 16px #0
     <p>QR кодты сканерлеп,<br>селфиіңізді шыршаға іліңіз</p>
     <p id="count"></p>
     <button id="start">Бастау</button>
+    <button id="fresh">Жаңа шырша</button>
     <button id="done">Шырша дайын!</button>
     <label class="btn" id="demo" hidden>Сынақ фото ілу<input type="file" accept="image/*" hidden></label>
   </div>
@@ -228,7 +229,15 @@ if (location.hash === "#join") {
       setTimeout(() => c.remove(), 5500);
     }
   };
-  if (db) db.on("child_added", s => hang(s.val()));
+  let last = "";
+  const cut = localStorage.getItem("cut") || "";
+  $("fresh").hidden = !db;
+  $("fresh").onclick = () => {
+    if (!confirm("Шыршаны тазалап, жаңадан бастаймыз ба?")) return;
+    localStorage.setItem("cut", last || cut);
+    location.reload();
+  };
+  if (db) db.on("child_added", s => { last = s.key; if (s.key > cut) hang(s.val()); });
   else {
     $("demo").hidden = false;
     $("demo").querySelector("input").onchange = async e => {
