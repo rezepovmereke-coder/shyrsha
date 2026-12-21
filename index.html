@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Жаңа жылдық шыршаны безендіру</title>
-<link href="https://fonts.googleapis.com/css2?family=Lobster&family=Rubik:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Montserrat:wght@500;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0}
-body{font-family:Rubik,sans-serif;color:#fff;background:radial-gradient(circle at 60% 40%,#1d3f78,#08142e 75%);min-height:100vh;text-align:center}
-h1{font:400 clamp(26px,4vw,56px)/1.2 Lobster,cursive;color:#ffd873;padding:14px}
-button,.btn{font:700 20px Rubik,sans-serif;background:#d92d3a;color:#fff;border:0;border-radius:40px;padding:14px 30px;cursor:pointer;display:inline-block}
+body{font-family:Montserrat,sans-serif;color:#fff;background:radial-gradient(circle at 60% 40%,#1d3f78,#08142e 75%);min-height:100vh;text-align:center}
+h1{font:400 clamp(28px,4vw,60px)/1.5 Pacifico,cursive;color:#ffd873;padding:14px}
+button,.btn{font:700 20px Montserrat,sans-serif;background:#d92d3a;color:#fff;border:0;border-radius:40px;padding:14px 30px;cursor:pointer;display:inline-block}
 #screen{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:30px;padding:0 16px 16px}
 #tree{position:relative;height:80vh;aspect-ratio:3/4;max-width:95vw}
 #tree svg{position:absolute;inset:0;width:100%;height:100%}
@@ -24,6 +24,20 @@ button,.btn{font:700 20px Rubik,sans-serif;background:#d92d3a;color:#fff;border:
 #guest{display:none;padding:10px 20px;max-width:420px;margin:auto}
 #prev{width:240px;height:240px;border-radius:50%;border:6px solid #ffd873;object-fit:cover;margin:16px;display:none}
 input[type=text]{width:100%;font-size:18px;padding:12px;border-radius:12px;border:0;margin:12px 0}
+body{background:linear-gradient(#030a1c,#0c2350 60%,#27497c);overflow-x:hidden}
+body:before{content:"";position:fixed;top:40px;left:6%;width:80px;height:80px;border-radius:50%;background:#fdf6d8;box-shadow:0 0 60px 20px #fdf6d855}
+body:after{content:"";position:fixed;left:-10%;right:-10%;bottom:-90px;height:170px;border-radius:50% 50% 0 0;background:linear-gradient(#fff,#a9c3e8);z-index:-1}
+h1{text-shadow:0 0 18px #ffb52e,0 3px 0 #8a1c1c}
+#tree canvas{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 25px #ffd87355)}
+.lamp{position:absolute;width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 12px 5px var(--c);animation:blink 1.6s infinite alternate}
+@keyframes blink{to{opacity:.2}}
+.ball{border:0;z-index:2;box-shadow:0 6px 12px #0008,0 0 16px #ffd873}
+.ball img{width:100%;height:100%;border-radius:50%;object-fit:cover;border:3px solid #ffd873;display:block}
+.ball:before{position:absolute;top:-9%;left:40%;width:20%;height:13%;background:#d9a531;border-radius:3px}
+.ball:after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 28% 22%,#fffc,#fff0 30%),radial-gradient(circle,#0000 60%,#0006)}
+.flake{position:fixed;top:-20px;color:#fff;pointer-events:none;z-index:5;animation:fall linear infinite}
+#side{background:#ffffff14;border:1px solid #ffffff40;border-radius:28px;padding:22px}
+button,.btn{background:linear-gradient(#f0505c,#a8101f);box-shadow:0 5px 16px #0007,inset 0 1px #fff6}
 </style>
 </head>
 <body>
@@ -31,11 +45,7 @@ input[type=text]{width:100%;font-size:18px;padding:12px;border-radius:12px;borde
 
 <div id="screen">
   <div id="tree">
-    <svg viewBox="0 0 300 400" aria-hidden="true">
-      <rect x="132" y="345" width="36" height="45" fill="#7a4a24"/>
-      <path fill="#14704a" d="M150 30L220 140H190L255 245H215L290 355H10L85 245H45L110 140H80Z"/>
-      <path fill="#ffd873" d="M150 2l8 20h22l-18 13 7 22-19-13-19 13 7-22-18-13h22z"/>
-    </svg>
+    <canvas id="fir" width="600" height="800"></canvas>
   </div>
   <div id="side">
     <div id="qr"></div>
@@ -115,8 +125,8 @@ function layout() {
 
 function hang(d) {
   if (!d || typeof d.p !== "string" || !d.p.startsWith("data:image/jpeg")) return;
-  const el = new Image();
-  el.className = "ball"; el.src = d.p; el.alt = d.n || "";
+  const el = document.createElement("div"), pic = new Image();
+  el.className = "ball"; pic.src = d.p; pic.alt = d.n || ""; el.appendChild(pic);
   balls.push({el});
   layout();
   chime();
@@ -142,6 +152,40 @@ function chime() {
     o.start(t); o.stop(t+.8);
   });
 }
+
+// шынайы шырша, шамдар, қар
+(function () {
+  const g = $("fir").getContext("2d"), R = Math.random;
+  const line = (x,y,x2,y2,c,w) => { g.strokeStyle=c; g.lineWidth=w; g.beginPath(); g.moveTo(x,y); g.lineTo(x2,y2); g.stroke(); };
+  g.fillStyle = "#4a2c17"; g.fillRect(275,690,50,90);
+  for (let y = 720; y > 80; y -= 7) {
+    const half = 20 + (y-80)*.39;
+    for (let i = 0; i < half*1.1; i++) {
+      const d = R()*2-1, x = 300 + d*half, yy = y + Math.abs(d)*22 + R()*12 - 30;
+      for (let k = 0; k < 7; k++)
+        line(x, yy, x+(R()-.5)*26+d*8, yy+R()*18-4, `hsl(${140+R()*20},${45+R()*25}%,${12+R()*22}%)`, 1.6);
+      if (R() < .025) line(x-7, yy, x+7, yy+2, "#eef6ffcc", 4);
+    }
+  }
+  g.fillStyle = "#ffd873"; g.shadowColor = "#ffc21c"; g.shadowBlur = 35; g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = i*Math.PI/5 - Math.PI/2, r = i%2 ? 18 : 44;
+    g.lineTo(300+r*Math.cos(a), 58+r*Math.sin(a));
+  }
+  g.fill();
+  for (let r = 1; r <= 6; r++) for (let i = 0; i <= r+3; i++) {
+    const t = i/(r+3), half = 4 + r*6, l = document.createElement("i");
+    l.className = "lamp";
+    l.style.cssText = `left:${50-half+t*half*2}%;top:${14+r*11.5+Math.sin(t*Math.PI)*4}%;--c:${["#ffd34d","#ff5a5a","#5ac8ff","#fff3c4"][(i+r)%4]};animation-delay:${R()*2}s`;
+    $("tree").appendChild(l);
+  }
+  for (let i = 0; i < 70; i++) {
+    const f = document.createElement("i");
+    f.className = "flake"; f.textContent = "❄";
+    f.style.cssText = `left:${R()*100}%;font-size:${6+R()*16}px;opacity:${.3+R()*.6};animation-duration:${7+R()*10}s;animation-delay:${-R()*15}s`;
+    document.body.appendChild(f);
+  }
+})();
 
 if (location.hash === "#join") {
   $("screen").style.display = "none";
