@@ -73,7 +73,7 @@ body:has(#guest[style*="block"]) h1{padding-right:4px}
     <button id="start">Бастау</button>
     <button id="fresh">Жаңа шырша</button>
     <button id="done">Шырша дайын!</button>
-    <label class="btn" id="demo" hidden>Сынақ фото ілу<input type="file" accept="image/*" hidden></label>
+    
   </div>
 </div>
 
@@ -325,10 +325,8 @@ if (location.hash === "#join") {
   };
   if (db) db.on("child_added", s => { last = s.key; if (s.key > cut) (ready ? announce : hang)(s.val()); });
   else {
-    $("demo").hidden = false;
-    $("demo").querySelector("input").onchange = async e => {
-      if (e.target.files[0]) announce({p: await shrink(e.target.files[0]), n: "Қонақ"});
-    };
+    toast("Firebase қосылмады: интернетті тексеріңіз");
+    
   }
 }
 </script>
